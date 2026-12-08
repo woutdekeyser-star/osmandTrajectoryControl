@@ -23,16 +23,50 @@ the free OsmAnd, OsmAnd+ and the F-Droid build.
 
 | Module | What it is | Status |
 | --- | --- | --- |
-| `zone-engine` | Pure Kotlin zone logic: entering and leaving zones, average, target speed, advice; GPX replay | Done, unit-tested |
-| `app` | Android app: GPS service, OsmAnd widgets, zone list editor | Next |
+| `zone-engine` | Pure Kotlin: zone tracking, widget texts, CSV zone lists, parsing shared locations, GPX replay | Unit-tested |
+| `app` | Android app: GPS foreground service, OsmAnd widgets and map points, zone list editor | Builds in CI, not yet road-tested |
 
 ## Building and testing
 
-Requires JDK 17 or newer. Android Studio is only needed once the `app` module exists.
+The engine needs only JDK 17 or newer:
 
 ```sh
 ./gradlew :zone-engine:test
 ```
+
+The `app` module is included when an Android SDK is configured (Android Studio writes `sdk.dir` to
+`local.properties`; GitHub Actions sets `ANDROID_HOME`). Open the project in Android Studio and run
+the `app` configuration on a phone with OsmAnd installed, or build an APK:
+
+```sh
+./gradlew :app:assembleDebug
+```
+
+Every push and pull request is built by GitHub Actions; the debug APK is attached to each run as
+the `trajectcontrole-debug-apk` artifact.
+
+## Using the app
+
+1. Install OsmAnd (free, OsmAnd+ or the F-Droid build) and this app.
+2. Add zones: tap **Add zone** and type the start and end camera coordinates and the limit, or in
+   OsmAnd long-press the start camera, tap **Share** and pick *Add to trajectcontrole*, then do the
+   same for the end camera. **Import** reads a CSV file (see below).
+3. Tap **Start monitoring** and allow location access.
+4. In OsmAnd, open **Menu, Configure screen** and switch on the five *Trajectcontrole* widgets:
+   zone limit, current speed, zone average, speed advice and deviation. The zone cameras appear on
+   the map as S and E points.
+5. Navigate in OsmAnd as usual. Inside a zone the widgets fill in; outside they show a dash. The
+   app's notification shows the same numbers and has a Stop button.
+
+### CSV format
+
+```csv
+name,start_lat,start_lon,end_lat,end_lon,maxspeed,length_m,enabled,id
+E40 Aalter,51.0812,3.4401,51.0905,3.4702,120,,true,
+```
+
+Only the first six columns are required. Semicolon-separated files with decimal commas, as Belgian
+and Dutch spreadsheets save them, are also read.
 
 ## How the zone engine decides
 
