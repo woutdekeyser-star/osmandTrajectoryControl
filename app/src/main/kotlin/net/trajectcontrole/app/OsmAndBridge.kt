@@ -12,6 +12,8 @@ import android.os.RemoteException
 import android.util.Log
 import net.osmand.aidlapi.IOsmAndAidlInterface
 import net.osmand.aidlapi.map.ALatLon
+import net.osmand.aidlapi.map.ALocation
+import net.osmand.aidlapi.map.SetLocationParams
 import net.osmand.aidlapi.maplayer.AMapLayer
 import net.osmand.aidlapi.maplayer.AddMapLayerParams
 import net.osmand.aidlapi.maplayer.RemoveMapLayerParams
@@ -93,12 +95,29 @@ class OsmAndBridge(private val context: Context, private val icons: IconFactory)
         call { a ->
             var missing = false
             for (w in WIDGETS) {
-                val widget = buildWidget(w, w.text(state), if (w.id == ADVICE_ID) state.adviceIcon else null)
+                val widget = buildWidget(w, w.text(state), if (w.id in ADVICE_ICON_IDS) state.adviceIcon else null)
                 if (!a.updateMapWidget(UpdateMapWidgetParams(widget))) missing = true
             }
             // OsmAnd does not know our widgets: it restarted, or the user only just switched this
             // app on in OsmAnd's Plugins screen. Register the group and widgets again.
             if (missing) addWidgets()
+        }
+    }
+
+    /**
+     * Moves OsmAnd's own position marker, so the map follows a simulated drive. OsmAnd only
+     * accepts this when the app has the System permission in OsmAnd's Plugins screen; without it
+     * the widgets still work, the map just does not move.
+     */
+    fun setOsmAndLocation(lat: Double, lon: Double, speedMps: Double, bearing: Double, timeMillis: Long) {
+        call { a ->
+            val loc = ALocation.builder()
+                .setLatitude(lat).setLongitude(lon).setTime(timeMillis)
+                .hasSpeed(true).setSpeed(speedMps.toFloat())
+                .hasBearing(true).setBearing(bearing.toFloat())
+                .hasAccuracy(true).setAccuracy(5f)
+                .build()
+            a.setLocation(SetLocationParams(loc, 5000L))
         }
     }
 
@@ -128,8 +147,8 @@ class OsmAndBridge(private val context: Context, private val icons: IconFactory)
             val current = lastState
             var accepted = true
             for (w in WIDGETS) {
-                val text = current?.let { w.text(it) } ?: WidgetText("—", "")
-                val icon = if (w.id == ADVICE_ID) current?.adviceIcon ?: AdviceIcon.NONE else null
+                val text = current?.let { w.text(it) } ?: WidgetText("", "")
+                val icon = if (w.id in ADVICE_ICON_IDS) current?.adviceIcon ?: AdviceIcon.NONE else null
                 if (!a.addMapWidget(AddMapWidgetParams(buildWidget(w, text, icon)))) accepted = false
             }
             // OsmAnd lists apps that use its API under Menu, Plugins, switched off until the user
@@ -148,7 +167,7 @@ class OsmAndBridge(private val context: Context, private val icons: IconFactory)
         widget.setGroupId(GROUP_ID)
         val uri = when (w.id) {
             LIMIT_ID -> icons.limitIconUri()
-            ADVICE_ID -> icons.adviceIconUri(advice ?: AdviceIcon.NONE)
+            ADVICE_ID, SUMMARY_ID -> icons.adviceIconUri(advice ?: AdviceIcon.NONE)
             else -> null
         }
         if (uri != null) widget.setIconUris(uri, uri, uri)
@@ -195,6 +214,8 @@ class OsmAndBridge(private val context: Context, private val icons: IconFactory)
         private const val LAYER_ID = "trajectcontrole_zones"
         private const val LIMIT_ID = "tc_limit"
         private const val ADVICE_ID = "tc_advice"
+        private const val SUMMARY_ID = "tc_summary"
+        private val ADVICE_ICON_IDS = setOf(ADVICE_ID, SUMMARY_ID)
 
         private val WIDGETS = listOf(
             WidgetDef(LIMIT_ID, "Zone limit", 900) { it.limit },
@@ -202,6 +223,7 @@ class OsmAndBridge(private val context: Context, private val icons: IconFactory)
             WidgetDef("tc_average", "Zone average", 902) { it.average },
             WidgetDef(ADVICE_ID, "Speed advice", 903) { it.advice },
             WidgetDef("tc_deviation", "Deviation from limit", 904) { it.deviation },
+            WidgetDef(SUMMARY_ID, "Zone summary (all in one)", 905) { it.summary },
         )
     }
 }

@@ -13,6 +13,8 @@ data class DisplayState(
     val average: WidgetText,
     val advice: WidgetText,
     val deviation: WidgetText,
+    /** Everything in one widget, for drivers who want to give up only one widget's space. */
+    val summary: WidgetText,
     val adviceIcon: AdviceIcon,
 )
 
@@ -27,15 +29,16 @@ object Display {
     const val ARROW_DOWN = "▼"
     const val HOLD = "●"
 
-    /** Shown when not inside a zone. */
-    fun idle(nextZoneName: String? = null) = DisplayState(
-        limit = WidgetText(DASH, "no zone"),
-        current = WidgetText(DASH, "km/h"),
-        average = WidgetText(DASH, "avg km/h"),
-        advice = WidgetText(DASH, nextZoneName?.let { "next: $it" } ?: ""),
-        deviation = WidgetText(DASH, "vs limit"),
-        adviceIcon = AdviceIcon.NONE,
-    )
+    private val HIDDEN = WidgetText("", "")
+
+    /**
+     * Shown when not inside a zone: empty texts, which makes OsmAnd hide the widgets so they
+     * take no space on the map.
+     */
+    fun idle() = DisplayState(HIDDEN, HIDDEN, HIDDEN, HIDDEN, HIDDEN, HIDDEN, AdviceIcon.NONE)
+
+    /** Placeholder before the first GPS fix: lets OsmAnd list the widgets without showing numbers. */
+    fun placeholder() = WidgetText(DASH, "")
 
     fun of(s: ZoneStatus): DisplayState {
         val (arrow, icon) = when (s.advice) {
@@ -60,6 +63,10 @@ object Display {
             average = WidgetText(s.averageSpeedKmh.roundToInt().toString(), "avg km/h"),
             advice = WidgetText(adviceValue, adviceCaption),
             deviation = WidgetText(signed(s.deviationKmh), "km/h vs limit (${signed(s.deviationPercent)}%)"),
+            summary = WidgetText(
+                "${s.averageSpeedKmh.roundToInt()} / ${s.zone.maxSpeedKmh.roundToInt()}",
+                "avg / limit, $adviceValue max, ${signed(s.deviationKmh)} km/h",
+            ),
             adviceIcon = icon,
         )
     }

@@ -86,6 +86,10 @@ class MainActivity : Activity() {
         val list = ListView(this).apply {
             adapter = this@MainActivity.adapter
             setOnItemClickListener { _, _, position, _ -> editZone(zones[position]) }
+            setOnItemLongClickListener { _, _, position, _ ->
+                offerSimulation(zones[position])
+                true
+            }
             emptyView = TextView(this@MainActivity).apply { text = "No zones yet." }
         }
         root.addView(status)
@@ -93,7 +97,7 @@ class MainActivity : Activity() {
         root.addView(draft)
         root.addView(buttons)
         root.addView(TextView(this).apply {
-            text = "Zones (tap to edit)"
+            text = "Zones (tap to edit, long-press for a simulated drive)"
             setPadding(0, pad, 0, pad / 4)
             textSize = 14f
         })
@@ -175,6 +179,27 @@ class MainActivity : Activity() {
         if (zones.none { it.enabled }) toast("No zones yet: add one so there is something to monitor.")
         TrackingService.start(this)
         toggle.postDelayed({ refresh() }, 300)
+    }
+
+    // --- Simulated drive ----------------------------------------------------------------------
+
+    private fun offerSimulation(zone: Zone) {
+        val options = mutableListOf("Start to end" to zone.id)
+        if (zone.bidirectional) options += "End to start" to zone.reversed().id
+        AlertDialog.Builder(this)
+            .setTitle("Simulated drive through ${zone.name}")
+            .setItems(options.map { it.first }.toTypedArray()) { _, which ->
+                if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                    toast("Tap Start monitoring first to allow location access.")
+                    return@setItems
+                }
+                TrackingService.simulate(this, options[which].second)
+                toast(
+                    "Simulated drive started: 15% over the limit, then 15% under. Switch to OsmAnd to watch. " +
+                        "The map follows only if Trajectcontrole has the System permission in OsmAnd's Plugins screen.",
+                )
+            }
+            .show()
     }
 
     // --- Zone editing -------------------------------------------------------------------------

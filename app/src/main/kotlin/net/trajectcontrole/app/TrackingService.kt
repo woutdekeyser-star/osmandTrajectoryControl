@@ -15,6 +15,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
@@ -22,6 +23,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import net.trajectcontrole.engine.Display
 import net.trajectcontrole.engine.DisplayState
+import net.trajectcontrole.engine.DriveSimulator
 import net.trajectcontrole.engine.Fix
 import net.trajectcontrole.engine.GeoPoint
 import net.trajectcontrole.engine.ZoneEvent
@@ -70,7 +72,11 @@ class TrackingService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (isRunning) return START_STICKY
+        val simulateZone = intent?.getStringExtra(EXTRA_SIMULATE_ZONE)
+        if (isRunning) {
+            simulateZone?.let { startSimulation(it) }
+            return START_STICKY
+        }
 
         val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification("Waiting for GPS", null), type)
@@ -87,10 +93,12 @@ class TrackingService : Service() {
         bridge.showZones(store.load())
         bridge.show(Display.idle())
         isRunning = true
+        simulateZone?.let { startSimulation(it) }
         return START_STICKY
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
         locationManager.removeUpdates(listener)
         ZoneStore.listeners -= zonesChanged
         bridge.disconnect()
@@ -99,15 +107,48 @@ class TrackingService : Service() {
     }
 
     private fun onLocation(location: Location) {
+        if (simulating) return // a simulated drive is running: ignore the real GPS meanwhile
         // A long gap means the previous fix says nothing about how we got here.
         if (lastFixMillis != 0L && location.time - lastFixMillis > GPS_GAP_MILLIS) tracker.reset()
         lastFixMillis = location.time
 
-        val fix = Fix(
-            timeMillis = location.time,
-            point = GeoPoint(location.latitude, location.longitude),
-            speedMps = if (location.hasSpeed()) location.speed.toDouble() else null,
+        handleFix(
+            Fix(
+                timeMillis = location.time,
+                point = GeoPoint(location.latitude, location.longitude),
+                speedMps = if (location.hasSpeed()) location.speed.toDouble() else null,
+            ),
         )
+    }
+
+    // --- Simulated drive ------------------------------------------------------------------------
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var simulating = false
+
+    private fun startSimulation(zoneId: String) {
+        val zone = store.load().flatMap { if (it.bidirectional) listOf(it, it.reversed()) else listOf(it) }
+            .firstOrNull { it.id == zoneId } ?: return
+        handler.removeCallbacksAndMessages(null)
+        simulating = true
+        tracker.reset()
+        summary = null
+        val fixes = DriveSimulator.drive(zone, System.currentTimeMillis())
+        fixes.forEachIndexed { i, sim ->
+            handler.postDelayed({
+                val f = sim.fix
+                bridge.setOsmAndLocation(f.point.lat, f.point.lon, f.speedMps ?: 0.0, sim.bearingDegrees, f.timeMillis)
+                handleFix(f)
+                if (i == fixes.lastIndex) {
+                    simulating = false
+                    tracker.reset()
+                    lastFixMillis = 0L
+                }
+            }, fixes[i].fix.timeMillis - fixes[0].fix.timeMillis)
+        }
+    }
+
+    private fun handleFix(fix: Fix) {
         var state: DisplayState? = null
         for (event in tracker.onFix(fix)) {
             when (event) {
@@ -162,6 +203,7 @@ class TrackingService : Service() {
 
     companion object {
         const val ACTION_STOP = "net.trajectcontrole.app.STOP"
+        const val EXTRA_SIMULATE_ZONE = "simulate_zone"
         private const val CHANNEL_ID = "monitor"
         private const val NOTIFICATION_ID = 1
         private const val GPS_GAP_MILLIS = 30_000L
@@ -172,6 +214,12 @@ class TrackingService : Service() {
 
         fun start(context: Context) =
             ContextCompat.startForegroundService(context, Intent(context, TrackingService::class.java))
+
+        /** Runs a made-up drive through the zone (starts monitoring first if needed). */
+        fun simulate(context: Context, zoneId: String) = ContextCompat.startForegroundService(
+            context,
+            Intent(context, TrackingService::class.java).putExtra(EXTRA_SIMULATE_ZONE, zoneId),
+        )
 
         fun stop(context: Context) = context.stopService(Intent(context, TrackingService::class.java))
     }

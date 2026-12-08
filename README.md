@@ -57,8 +57,19 @@ the `trajectcontrole-debug-apk` artifact.
 5. In OsmAnd, open **Menu, Configure screen**, pick a panel (for example **Right panel**), tap **Add widget** and add the five *Trajectcontrole* widgets:
    zone limit, current speed, zone average, speed advice and deviation. The zone cameras appear on
    the map as S and E points.
-6. Navigate in OsmAnd as usual. Inside a zone the widgets fill in; outside they show a dash. The
+   If you'd rather give up less screen space, add only *Zone summary (all in one)*: average / limit,
+   with the advice arrow, the speed to hold and the deviation in its small line.
+6. Navigate in OsmAnd as usual. The widgets appear only inside a zone and hide outside it. The
    app's notification shows the same numbers and has a Stop button.
+
+### Trying it without driving
+
+Long-press a zone in the app's list and pick **Start to end** (or **End to start** for a
+bidirectional zone). The app then replays a made-up drive along the straight line through that
+zone: 15% over the limit for the first part, 15% under after that, so the widgets show every advice
+state. Real GPS is ignored meanwhile. For OsmAnd's map to follow the simulated drive, give
+Trajectcontrole the **System** permission in OsmAnd's **Menu, Plugins** screen; without it only the
+widgets change.
 
 ### CSV format
 

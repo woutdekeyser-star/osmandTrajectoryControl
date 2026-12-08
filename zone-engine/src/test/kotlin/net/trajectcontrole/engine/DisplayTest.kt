@@ -33,9 +33,15 @@ class DisplayTest {
     }
 
     @Test
-    fun `idle shows dashes`() {
+    fun `idle is empty so OsmAnd hides the widgets`() {
         val d = Display.idle()
-        assertEquals("—", d.limit.value)
+        for (w in listOf(d.limit, d.current, d.average, d.advice, d.deviation, d.summary)) assertEquals("", w.value)
         assertEquals(AdviceIcon.NONE, d.adviceIcon)
+    }
+
+    @Test
+    fun `summary packs average, limit, advice and deviation`() {
+        val d = Display.of(status(Advice.SLOW_DOWN, 66.2))
+        assertEquals(WidgetText("72 / 70", "avg / limit, \u25BC 66 max, +2 km/h"), d.summary)
     }
 }
