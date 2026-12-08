@@ -54,7 +54,7 @@ the `trajectcontrole-debug-apk` artifact.
 3. Tap **Start monitoring** and allow location access.
 4. In OsmAnd, open **Menu, Plugins** and switch on **Trajectcontrole**. OsmAnd lists every app that
    uses its API there, switched off until you allow it, and ignores the app's widgets until then.
-5. In OsmAnd, open **Menu, Configure screen** and switch on the five *Trajectcontrole* widgets:
+5. In OsmAnd, open **Menu, Configure screen**, pick a panel (for example **Right panel**), tap **Add widget** and add the five *Trajectcontrole* widgets:
    zone limit, current speed, zone average, speed advice and deviation. The zone cameras appear on
    the map as S and E points.
 6. Navigate in OsmAnd as usual. Inside a zone the widgets fill in; outside they show a dash. The
@@ -63,11 +63,12 @@ the `trajectcontrole-debug-apk` artifact.
 ### CSV format
 
 ```csv
-name,start_lat,start_lon,end_lat,end_lon,maxspeed,length_m,enabled,id
-E40 Aalter,51.0812,3.4401,51.0905,3.4702,120,,true,
+name,start_lat,start_lon,end_lat,end_lon,maxspeed,length_m,enabled,id,bidirectional
+E40 Aalter,51.0812,3.4401,51.0905,3.4702,120,,true,,false
 ```
 
-Only the first six columns are required. Semicolon-separated files with decimal commas, as Belgian
+Only the first six columns are required. Set `bidirectional` to `true` for a zone enforced in both
+directions with the cameras at the same places; it then also counts from the end point to the start point. Semicolon-separated files with decimal commas, as Belgian
 and Dutch spreadsheets save them, are also read.
 
 ## How the zone engine decides

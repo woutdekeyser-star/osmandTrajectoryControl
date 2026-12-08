@@ -49,6 +49,7 @@ class OsmAndBridge(private val context: Context, private val icons: IconFactory)
         override fun onServiceConnected(name: ComponentName, service: IBinder) {
             api = IOsmAndAidlInterface.Stub.asInterface(service)
             Log.i(TAG, "connected to $name")
+            connectionInfo = "Connected to ${name.packageName}"
             // OsmAnd may have restarted: (re)create everything.
             addWidgets()
             showZones(zones)
@@ -58,6 +59,7 @@ class OsmAndBridge(private val context: Context, private val icons: IconFactory)
         override fun onServiceDisconnected(name: ComponentName) {
             api = null
             Log.i(TAG, "disconnected from $name")
+            connectionInfo = "Lost the connection to OsmAnd; reconnecting"
         }
     }
 
@@ -68,6 +70,7 @@ class OsmAndBridge(private val context: Context, private val icons: IconFactory)
         var flags = Context.BIND_AUTO_CREATE
         if (Build.VERSION.SDK_INT >= 34) flags = flags or Context.BIND_ALLOW_ACTIVITY_STARTS
         bound = context.bindService(intent, connection, flags)
+        connectionInfo = if (bound) "Connecting to $pkg" else "OsmAnd ($pkg) refused the connection"
         return bound
     }
 
@@ -81,6 +84,7 @@ class OsmAndBridge(private val context: Context, private val icons: IconFactory)
         bound = false
         api = null
         refusedByOsmAnd = false
+        connectionInfo = null
     }
 
     /** Pushes new widget texts. Called once per GPS fix. */
@@ -104,7 +108,7 @@ class OsmAndBridge(private val context: Context, private val icons: IconFactory)
         call { a ->
             a.removeMapLayer(RemoveMapLayerParams(LAYER_ID))
             val points = list.filter { it.enabled }.flatMap { z ->
-                val limit = "${z.maxSpeedKmh.toInt()} km/h"
+                val limit = "${z.maxSpeedKmh.toInt()} km/h" + if (z.bidirectional) ", both directions" else ""
                 listOf(
                     AMapPoint("${z.id}-s", "S", z.name, "Trajectcontrole start, $limit", LAYER_ID,
                         Color.rgb(46, 125, 50), ALatLon(z.start.lat, z.start.lon), null, null),
@@ -131,6 +135,8 @@ class OsmAndBridge(private val context: Context, private val icons: IconFactory)
             // OsmAnd lists apps that use its API under Menu, Plugins, switched off until the user
             // turns them on; until then it refuses every call.
             refusedByOsmAnd = !accepted
+            connectionInfo = (connectionInfo?.substringBefore(";") ?: "Connected") +
+                if (accepted) "; OsmAnd accepted the widgets" else "; OsmAnd refused the widgets"
         }
     }
 
@@ -176,6 +182,11 @@ class OsmAndBridge(private val context: Context, private val icons: IconFactory)
         /** True while OsmAnd refuses our widgets, usually because this app is switched off in its Plugins list. */
         @Volatile
         var refusedByOsmAnd = false
+            private set
+
+        /** One line on the OsmAnd connection, shown in the app to help diagnose missing widgets. */
+        @Volatile
+        var connectionInfo: String? = null
             private set
 
         private const val TAG = "OsmAndBridge"

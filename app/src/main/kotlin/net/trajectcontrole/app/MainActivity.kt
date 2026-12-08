@@ -112,8 +112,9 @@ class MainActivity : Activity() {
         zones = store.load()
         adapter.clear()
         adapter.addAll(zones.map { z ->
+            val both = if (z.bidirectional) ", both directions" else ""
             val off = if (z.enabled) "" else "  (off)"
-            "${z.name}: ${z.maxSpeedKmh.toInt()} km/h$off"
+            "${z.name}: ${z.maxSpeedKmh.toInt()} km/h$both$off"
         })
         val osmand = OsmAndBridge(this, IconFactory(this)).osmandPackage
         status.text = when {
@@ -122,8 +123,12 @@ class MainActivity : Activity() {
                 "OsmAnd is blocking this app. In OsmAnd, open Menu, Plugins, and switch on Trajectcontrole. " +
                     "The widgets then appear under Menu, Configure screen."
             TrackingService.isRunning ->
-                "Monitoring. In OsmAnd, open Menu, Configure screen, and switch on the Trajectcontrole widgets."
+                "Monitoring. In OsmAnd, open Menu, Configure screen, pick a panel (for example Right panel), " +
+                    "tap Add widget and choose the Trajectcontrole widgets."
             else -> "Not monitoring."
+        }
+        if (TrackingService.isRunning) {
+            OsmAndBridge.connectionInfo?.let { status.append("\n\nOsmAnd: $it.") }
         }
         toggle.text = if (TrackingService.isRunning) "Stop monitoring" else "Start monitoring"
 
@@ -193,10 +198,14 @@ class MainActivity : Activity() {
             text = "Enabled"
             isChecked = existing?.enabled ?: true
         }
+        val bothWays = CheckBox(this).apply {
+            text = "Both directions (also counts from end to start)"
+            isChecked = existing?.bidirectional ?: false
+        }
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad / 2, pad, 0)
-            listOf(name, startField, endField, limit, length, enabled).forEach { addView(it) }
+            listOf(name, startField, endField, limit, length, bothWays, enabled).forEach { addView(it) }
         }
 
         val dialog = AlertDialog.Builder(this)
@@ -240,6 +249,7 @@ class MainActivity : Activity() {
                             maxSpeedKmh = kmh!!,
                             lengthMeters = len?.takeIf { it > 0 },
                             enabled = enabled.isChecked,
+                            bidirectional = bothWays.isChecked,
                         ),
                     )
                 } catch (ex: IllegalArgumentException) {

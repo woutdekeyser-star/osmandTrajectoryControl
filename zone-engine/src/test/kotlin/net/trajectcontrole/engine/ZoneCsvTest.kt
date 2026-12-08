@@ -34,6 +34,13 @@ class ZoneCsvTest {
         assertEquals(GeoPoint(51.05, 3.72), z.start)
         assertEquals(2100.5, z.lengthMeters)
         assertEquals(false, z.enabled)
+        assertEquals(false, z.bidirectional)
+    }
+
+    @Test
+    fun `reads the bidirectional column`() {
+        val z = ZoneCsv.parse("A,51,4,51.1,4.1,70,,true,a,yes").zones.single()
+        assertEquals(true, z.bidirectional)
     }
 
     @Test
@@ -48,7 +55,7 @@ class ZoneCsvTest {
     fun `write then parse returns the same zones`() {
         val zones = listOf(
             Zone("a", "Plain", GeoPoint(51.0, 4.0), GeoPoint(51.01, 4.02), 70.0),
-            Zone("b", "With \"quotes\", comma", GeoPoint(50.5, 5.5), GeoPoint(50.51, 5.52), 90.0, 1234.5, enabled = false),
+            Zone("b", "With \"quotes\", comma", GeoPoint(50.5, 5.5), GeoPoint(50.51, 5.52), 90.0, 1234.5, enabled = false, bidirectional = true),
         )
         val back = ZoneCsv.parse(ZoneCsv.write(zones))
         assertEquals(emptyList(), back.errors)

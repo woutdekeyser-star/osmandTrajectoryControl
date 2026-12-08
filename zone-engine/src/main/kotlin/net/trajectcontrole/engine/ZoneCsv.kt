@@ -4,14 +4,14 @@ package net.trajectcontrole.engine
  * Reads and writes zone lists as CSV, the format used both for the app's own storage and for
  * import and export.
  *
- * Columns: `name,start_lat,start_lon,end_lat,end_lon,maxspeed[,length_m][,enabled][,id]`.
+ * Columns: `name,start_lat,start_lon,end_lat,end_lon,maxspeed[,length_m][,enabled][,id][,bidirectional]`.
  * A header line is optional; lines starting with `#` and blank lines are ignored. Fields may be
  * double-quoted (a quote inside is written twice), so names can contain commas. A line containing a
  * semicolon is split on semicolons instead, with decimal commas allowed, as spreadsheets in Belgium
  * and the Netherlands export it.
  */
 object ZoneCsv {
-    const val HEADER = "name,start_lat,start_lon,end_lat,end_lon,maxspeed,length_m,enabled,id"
+    const val HEADER = "name,start_lat,start_lon,end_lat,end_lon,maxspeed,length_m,enabled,id,bidirectional"
 
     class ParseResult(val zones: List<Zone>, val errors: List<String>)
 
@@ -31,6 +31,7 @@ object ZoneCsv {
                     f[i].replace(',', '.').toDoubleOrNull() ?: throw IllegalArgumentException("$what is not a number: '${f[i]}'")
                 val length = f.getOrNull(6)?.takeIf { it.isNotBlank() }?.let { num(6, "length_m") }
                 val enabled = f.getOrNull(7)?.takeIf { it.isNotBlank() }?.let { parseBool(it) } ?: true
+                val bidirectional = f.getOrNull(9)?.takeIf { it.isNotBlank() }?.let { parseBool(it) } ?: false
                 var id = f.getOrNull(8)?.takeIf { it.isNotBlank() } ?: "zone-${zones.size + 1}"
                 while (!usedIds.add(id)) id += "'"
                 zones += Zone(
@@ -41,6 +42,7 @@ object ZoneCsv {
                     maxSpeedKmh = num(5, "maxspeed"),
                     lengthMeters = length,
                     enabled = enabled,
+                    bidirectional = bidirectional,
                 )
             } catch (e: IllegalArgumentException) {
                 errors += "line ${index + 1}: ${e.message}"
@@ -60,6 +62,7 @@ object ZoneCsv {
                 z.lengthMeters?.let { fmt(it) } ?: "",
                 z.enabled.toString(),
                 quote(z.id),
+                z.bidirectional.toString(),
             ).joinToString(","))
             append('\n')
         }
@@ -70,7 +73,7 @@ object ZoneCsv {
     private fun parseBool(s: String) = when (s.trim().lowercase()) {
         "true", "1", "yes", "ja", "y", "on" -> true
         "false", "0", "no", "nee", "n", "off" -> false
-        else -> throw IllegalArgumentException("enabled must be true or false: '$s'")
+        else -> throw IllegalArgumentException("expected true or false: '$s'")
     }
 
     private fun quote(s: String) =
