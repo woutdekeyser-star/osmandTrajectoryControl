@@ -52,10 +52,12 @@ the `trajectcontrole-debug-apk` artifact.
    OsmAnd long-press the start camera, tap **Share** and pick *Add to trajectcontrole*, then do the
    same for the end camera. **Import** reads a CSV file (see below).
 3. Tap **Start monitoring** and allow location access.
-4. In OsmAnd, open **Menu, Configure screen** and switch on the five *Trajectcontrole* widgets:
+4. In OsmAnd, open **Menu, Plugins** and switch on **Trajectcontrole**. OsmAnd lists every app that
+   uses its API there, switched off until you allow it, and ignores the app's widgets until then.
+5. In OsmAnd, open **Menu, Configure screen** and switch on the five *Trajectcontrole* widgets:
    zone limit, current speed, zone average, speed advice and deviation. The zone cameras appear on
    the map as S and E points.
-5. Navigate in OsmAnd as usual. Inside a zone the widgets fill in; outside they show a dash. The
+6. Navigate in OsmAnd as usual. Inside a zone the widgets fill in; outside they show a dash. The
    app's notification shows the same numbers and has a Stop button.
 
 ### CSV format

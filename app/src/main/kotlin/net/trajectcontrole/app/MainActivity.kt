@@ -47,9 +47,21 @@ class MainActivity : Activity() {
         handleShare(intent)
     }
 
+    private val ticker = object : Runnable {
+        override fun run() {
+            refresh()
+            status.postDelayed(this, 2000)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
-        refresh()
+        ticker.run()
+    }
+
+    override fun onPause() {
+        status.removeCallbacks(ticker)
+        super.onPause()
     }
 
     private fun buildLayout(): View {
@@ -106,6 +118,9 @@ class MainActivity : Activity() {
         val osmand = OsmAndBridge(this, IconFactory(this)).osmandPackage
         status.text = when {
             osmand == null -> "OsmAnd is not installed. Install OsmAnd to see the widgets on its map."
+            TrackingService.isRunning && OsmAndBridge.refusedByOsmAnd ->
+                "OsmAnd is blocking this app. In OsmAnd, open Menu, Plugins, and switch on Trajectcontrole. " +
+                    "The widgets then appear under Menu, Configure screen."
             TrackingService.isRunning ->
                 "Monitoring. In OsmAnd, open Menu, Configure screen, and switch on the Trajectcontrole widgets."
             else -> "Not monitoring."

@@ -80,17 +80,21 @@ class OsmAndBridge(private val context: Context, private val icons: IconFactory)
         if (bound) context.unbindService(connection)
         bound = false
         api = null
+        refusedByOsmAnd = false
     }
 
     /** Pushes new widget texts. Called once per GPS fix. */
     fun show(state: DisplayState) {
         lastState = state
         call { a ->
+            var missing = false
             for (w in WIDGETS) {
                 val widget = buildWidget(w, w.text(state), if (w.id == ADVICE_ID) state.adviceIcon else null)
-                // Fall back to adding when OsmAnd forgot the widget (e.g. after it restarted).
-                if (!a.updateMapWidget(UpdateMapWidgetParams(widget))) a.addMapWidget(AddMapWidgetParams(widget))
+                if (!a.updateMapWidget(UpdateMapWidgetParams(widget))) missing = true
             }
+            // OsmAnd does not know our widgets: it restarted, or the user only just switched this
+            // app on in OsmAnd's Plugins screen. Register the group and widgets again.
+            if (missing) addWidgets()
         }
     }
 
@@ -117,11 +121,16 @@ class OsmAndBridge(private val context: Context, private val icons: IconFactory)
             val group = AWidgetGroup(GROUP_ID, "Trajectcontrole", "Average speed zone monitor")
             group.setIconNames("widget_speed_day", "widget_speed_night")
             a.addWidgetGroup(AddWidgetGroupParams(group))
-            val idle = lastState
+            val current = lastState
+            var accepted = true
             for (w in WIDGETS) {
-                val text = idle?.let { w.text(it) } ?: WidgetText("—", "")
-                a.addMapWidget(AddMapWidgetParams(buildWidget(w, text, AdviceIcon.NONE)))
+                val text = current?.let { w.text(it) } ?: WidgetText("—", "")
+                val icon = if (w.id == ADVICE_ID) current?.adviceIcon ?: AdviceIcon.NONE else null
+                if (!a.addMapWidget(AddMapWidgetParams(buildWidget(w, text, icon)))) accepted = false
             }
+            // OsmAnd lists apps that use its API under Menu, Plugins, switched off until the user
+            // turns them on; until then it refuses every call.
+            refusedByOsmAnd = !accepted
         }
     }
 
@@ -164,6 +173,11 @@ class OsmAndBridge(private val context: Context, private val icons: IconFactory)
     private class WidgetDef(val id: String, val title: String, val order: Int, val text: (DisplayState) -> WidgetText)
 
     companion object {
+        /** True while OsmAnd refuses our widgets, usually because this app is switched off in its Plugins list. */
+        @Volatile
+        var refusedByOsmAnd = false
+            private set
+
         private const val TAG = "OsmAndBridge"
         val OSMAND_PACKAGES = listOf("net.osmand.plus", "net.osmand", "net.osmand.dev")
         private const val GROUP_ID = "trajectcontrole"
