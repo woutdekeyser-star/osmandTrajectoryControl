@@ -88,7 +88,11 @@ object CommunityZones {
 internal object Json {
     fun parse(text: String): Any? {
         val p = Parser(text)
-        val value = p.value()
+        val value = try {
+            p.value()
+        } catch (e: IndexOutOfBoundsException) {
+            throw IllegalArgumentException("unexpected end of JSON")
+        }
         p.skipSpace()
         require(p.i == text.length) { "unexpected text after JSON at ${p.i}" }
         return value
