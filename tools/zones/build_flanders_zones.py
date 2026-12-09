@@ -106,6 +106,7 @@ def relation_zone(rid, t, members, nodes, ways):
     pts = []  # (role, (lat, lon))
     speeds = Counter()
     refs = Counter()
+    streets = Counter()
     for typ, ref, role in members:
         if typ == "node" and ref in nodes:
             p, nt = nodes[ref]
@@ -126,6 +127,8 @@ def relation_zone(rid, t, members, nodes, ways):
                     speeds[s] += 1
                 if wt.get("ref"):
                     refs[wt["ref"]] += 1
+                if wt.get("name"):
+                    streets[wt["name"]] += 1
     # Cluster into camera sites. Road nodes (from/to) give the site position; device nodes stand beside the road.
     sites = []  # [pos, roles set, pinned]
     for role, p in sorted(pts, key=lambda rp: rp[0] not in ("from", "to")):
@@ -146,6 +149,7 @@ def relation_zone(rid, t, members, nodes, ways):
         "speed": speed,
         "ref": t.get("ref") or (refs.most_common(1)[0][0] if refs else None),
         "name": t.get("name"),
+        "streets": [n for n, _ in streets.most_common(2)],
     }
 
 
@@ -224,6 +228,7 @@ def main():
             a["ids"] += b["ids"]
             a["name"] = a["name"] or b["name"]
             a["ref"] = a["ref"] or b["ref"]
+            a["streets"] = a["streets"] or b["streets"]
             used.add(j)
         merged.append(a)
 
@@ -267,8 +272,25 @@ def main():
         merged.append({
             "cams": [f["start"], f["end"]], "start": f["start"], "end": f["end"], "speed": f["speed"],
             "bi": f["bi"], "ids": [], "awv": r, "name": None, "ref": None, "length": f["length"],
-            "rid": None,
+            "rid": None, "streets": [],
         })
+
+    # Zones without a name or section ways: name them after the nearest named main road.
+    for z in merged:
+        if z["name"] or z.get("streets"):
+            continue
+        best = None
+        for w in roads.ways:
+            if not w.get("name"):
+                continue
+            c = w["c"]
+            if not any(abs(c[0][0] - p[0]) < 0.05 and abs(c[0][1] - p[1]) < 0.08 for p in z["cams"]):
+                continue
+            d = min(seg_dist(p, a, b) for p in z["cams"] for a, b in zip(c, c[1:]))
+            if d < 60 and (best is None or d < best[0]):
+                best = (d, w["name"])
+        if best:
+            z["streets"] = [best[1]]
 
     rows = []
     for z in merged:
@@ -278,6 +300,8 @@ def main():
         place = r["Gemeente"] if r else None
         if z["name"]:
             name = z["name"] if not place or place.lower() in z["name"].lower() else f"{z['name']} ({place})"
+        elif z.get("streets"):
+            name = "Trajectcontrole " + " / ".join(z["streets"]) + (f" ({road})" if road else "") + (f" ({place})" if place else "")
         else:
             name = " ".join(x for x in ["Trajectcontrole", road or f"OSM {z['ids'][0]}", place] if x)
         length = str(z["length"]) if z.get("length") else ""
