@@ -93,6 +93,10 @@ def validate_zone(z):
         for b in cams[i + 1:]:
             if distance(a, b) < 20:
                 raise Invalid(f"two cameras are less than 20 m apart ({a['lat']}, {a['lon']})")
+    if len(cams) > 2:
+        mid = {"lat": sum(c["lat"] for c in cams) / len(cams), "lon": sum(c["lon"] for c in cams) / len(cams)}
+        if any(distance(c, mid) <= 20 for c in cams):
+            raise Invalid("cameras of a village zone must lie around its edge, not in the middle")
     if max(distance(a, b) for a in cams for b in cams) > 50_000:
         raise Invalid("cameras are more than 50 km apart")
     if z.get("length_m") is not None:

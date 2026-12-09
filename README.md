@@ -71,6 +71,8 @@ if the key is lost, installed copies can't be updated any more, only uninstalled
 2. Add zones: tap **Add zone** and type the start and end camera coordinates and the limit, or in
    OsmAnd long-press the start camera, tap **Share** and pick *Add to trajectcontrole*, then do the
    same for the end camera. **Import** reads a CSV file (see below).
+   **Community zones** downloads the shared list of zones checked by a moderator, and can submit
+   one of your zones for review (see [community/README.md](community/README.md)).
 3. Tap **Start monitoring** and allow location access.
 4. In OsmAnd, open **Menu, Plugins** and switch on **Trajectcontrole**. OsmAnd lists every app that
    uses its API there, switched off until you allow it, and ignores the app's widgets until then.
