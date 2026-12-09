@@ -34,7 +34,7 @@ Under Settings → Actions → General, set *Workflow permissions* to **Read and
   "updated": "2026-12-09T20:00:00Z",
   "zones": [
     {
-      "id": "n9-aalter-maria-aalter",
+      "id": "c-n9-aalter-maria-aalter",
       "name": "N9 Aalter - Maria-Aalter",
       "maxspeed": 70,
       "bidirectional": true,
@@ -51,7 +51,7 @@ Under Settings → Actions → General, set *Workflow permissions* to **Read and
 Fields match the app's zone model. Two cameras: a section zone from the first to the second
 (both ways when `bidirectional`). Three or more: an area zone, entered and left at any camera.
 `length_m` is optional and only for two-camera zones. `source`, `submitted_by` and `approved`
-are informational. Ids are stable: the app uses them to update zones it already has.
+are informational. Ids are stable and start with `c-` (the app's built-in zones use `osm-` and `awv-`): the app uses them to update zones it already has.
 
 ## Tests
 

@@ -56,7 +56,7 @@ class RegistryTest(unittest.TestCase):
 
     def test_parse_section_zone(self):
         z = registry.zone_from_fields(registry.parse_issue_body(BODY), registry.load())
-        self.assertEqual(z["id"], "n9-aalter-maria-aalter")
+        self.assertEqual(z["id"], "c-n9-aalter-maria-aalter")
         self.assertEqual(z["maxspeed"], 70)
         self.assertTrue(z["bidirectional"])
         self.assertEqual(z["cameras"][0], {"lat": 51.07312, "lon": 3.44201})
@@ -90,9 +90,9 @@ class RegistryTest(unittest.TestCase):
         # A second, different zone with the same name gets its own id.
         os.environ["ISSUE_BODY"] = AREA
         registry.cmd_apply()
-        self.assertEqual([z["id"] for z in registry.load()["zones"]], ["n9-aalter-maria-aalter", "n9-aalter-maria-aalter-2"])
+        self.assertEqual([z["id"] for z in registry.load()["zones"]], ["c-n9-aalter-maria-aalter", "c-n9-aalter-maria-aalter-2"])
         # A correction by id replaces in place.
-        os.environ["ISSUE_BODY"] = BODY.replace("_No response_\n\n### Name", "n9-aalter-maria-aalter\n\n### Name", 1).replace("70", "50")
+        os.environ["ISSUE_BODY"] = BODY.replace("_No response_\n\n### Name", "c-n9-aalter-maria-aalter\n\n### Name", 1).replace("70", "50")
         registry.cmd_apply()
         zones = registry.load()["zones"]
         self.assertEqual(len(zones), 2)

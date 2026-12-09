@@ -75,6 +75,9 @@ def parse_cameras(text):
 def validate_zone(z):
     if not z.get("id") or not re.fullmatch(r"[a-z0-9][a-z0-9._-]{1,79}", z["id"]):
         raise Invalid(f"bad id `{z.get('id')}`")
+    if not z["id"].startswith("c-"):
+        # osm- and awv- are the app's built-in zones; community ids stay apart from them.
+        raise Invalid(f"community zone ids start with `c-`, not `{z['id']}`")
     if not z.get("name", "").strip():
         raise Invalid("name is empty")
     if not 5 <= z["maxspeed"] <= 130:
@@ -137,7 +140,7 @@ def zone_from_fields(f, registry):
     if zone_id and zone_id not in existing:
         raise Invalid(f"there is no published zone with id `{zone_id}`; leave the id empty for a new zone")
     if not zone_id:
-        base = slug(f["name"])
+        base = "c-" + slug(f["name"])
         zone_id, n = base, 2
         while zone_id in existing:
             zone_id, n = f"{base}-{n}", n + 1
