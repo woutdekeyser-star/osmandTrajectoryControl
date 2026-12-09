@@ -77,6 +77,29 @@ Some zones cover every road into a village centre. Add the extra cameras in the 
 camera you enter by to whichever other camera you leave by; leaving by the same camera gives no
 result.
 
+### Built-in zones for Flanders
+
+The app comes with 143 known trajectcontroles in Flanders, added to the zone list on first start
+and refreshed with each app update. Your own zones are never touched; a built-in zone you delete
+stays deleted, one you edit stays as you saved it, and switching one off is remembered. **Restore
+built-in** brings back the ones you deleted or edited.
+
+Where the list comes from (`tools/zones/`, rebuilt by hand with the *Rebuild built-in zones*
+GitHub Actions workflow):
+
+- **OpenStreetMap** relations `type=enforcement` + `enforcement=average_speed` give both camera
+  positions and the limit (106 zones, 6 of them village zones with three or more cameras).
+- The **Agentschap Wegen en Verkeer** list ([wegenenverkeer.be/trajectcontroles](https://wegenenverkeer.be/controles/snelheidscontroles/trajectcontroles))
+  has 218 zones on motorways and regional roads, but only one camera, the road number, the direction
+  and the official length per zone. For 37 zones OSM lacks, the second camera is found by following
+  the road in OSM for that length and checking there is a speed or number-plate camera mapped
+  there; the limit is the one OSM has on that road. The rest of the AWV list is in
+  `tools/zones/awv-missing-in-osm.csv`: mapping those in OSM is the way to get them in the app.
+- Zones run by municipal police and not mapped in OSM are not in the list.
+
+Camera positions and limits: © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright).
+Check a zone before relying on it: limits change, and new zones open every year.
+
 ### Trying it without driving
 
 Long-press a zone in the app's list and pick **Start to end** (or **End to start** for a

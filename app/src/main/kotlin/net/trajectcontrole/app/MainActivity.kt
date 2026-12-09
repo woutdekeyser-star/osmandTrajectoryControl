@@ -20,6 +20,7 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
+import net.trajectcontrole.engine.BuiltinZones
 import net.trajectcontrole.engine.GeoPoint
 import net.trajectcontrole.engine.SharedLocation
 import net.trajectcontrole.engine.Zone
@@ -92,6 +93,7 @@ class MainActivity : Activity() {
             addView(button("Add zone") { editZone(null) })
             addView(button("Import") { pickImport() })
             addView(button("Export") { pickExport() })
+            addView(button("Restore built-in") { confirmRestoreBuiltin() })
         }
         adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf())
         val list = ListView(this).apply {
@@ -393,6 +395,21 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun confirmRestoreBuiltin() {
+        AlertDialog.Builder(this)
+            .setMessage(
+                "The app comes with the known trajectcontroles in Flanders (from OpenStreetMap and the " +
+                    "Agentschap Wegen en Verkeer list). Restore the built-in zones you deleted or edited? " +
+                    "Your own zones stay as they are."
+            )
+            .setPositiveButton("Restore") { _, _ ->
+                store.restoreBuiltin()
+                refresh()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     // --- Import and export --------------------------------------------------------------------
 
     private fun pickImport() {
@@ -421,9 +438,14 @@ class MainActivity : Activity() {
                 REQ_IMPORT -> {
                     val text = contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() }
                     val result = ZoneCsv.parse(text)
-                    // Imported zones get fresh ids so they never overwrite existing ones.
-                    val imported = result.zones.map { it.copy(id = store.newId() + "-" + it.id) }
-                    store.save(store.load() + imported)
+                    // Imported zones get fresh ids so they never overwrite existing ones, except built-in
+                    // zones already in the list (an older export holds them too): those are skipped.
+                    val current = store.load()
+                    val have = current.map { it.id }.toSet()
+                    val imported = result.zones
+                        .filterNot { BuiltinZones.isBuiltin(it.id) && it.id in have }
+                        .map { if (BuiltinZones.isBuiltin(it.id)) it else it.copy(id = store.newId() + "-" + it.id) }
+                    store.save(current + imported)
                     val msg = "Imported ${imported.size} zones." +
                         if (result.errors.isEmpty()) "" else "\nSkipped:\n" + result.errors.take(5).joinToString("\n")
                     AlertDialog.Builder(this).setMessage(msg).setPositiveButton("OK", null).show()
