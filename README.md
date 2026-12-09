@@ -81,8 +81,8 @@ result.
 
 The app comes with 143 known trajectcontroles in Flanders, added to the zone list on first start
 and refreshed with each app update. Your own zones are never touched; a built-in zone you delete
-stays deleted, one you edit stays as you saved it, and switching one off is remembered. **Restore
-built-in** brings back the ones you deleted or edited.
+stays deleted, one you edit stays as you saved it, and switching one off is remembered. The
+**Built-in** button brings back the ones you deleted or edited.
 
 Where the list comes from (`tools/zones/`, rebuilt by hand with the *Rebuild built-in zones*
 GitHub Actions workflow):

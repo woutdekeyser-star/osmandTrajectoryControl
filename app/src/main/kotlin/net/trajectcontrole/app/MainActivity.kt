@@ -90,10 +90,12 @@ class MainActivity : Activity() {
         }
         val buttons = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            // Keep all buttons the same height and top-aligned, whatever their label.
+            isBaselineAligned = false
             addView(button("Add zone") { editZone(null) })
             addView(button("Import") { pickImport() })
             addView(button("Export") { pickExport() })
-            addView(button("Restore built-in") { confirmRestoreBuiltin() })
+            addView(button("Built-in") { confirmRestoreBuiltin() })
         }
         adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf())
         val list = ListView(this).apply {
@@ -123,13 +125,14 @@ class MainActivity : Activity() {
     private fun button(label: String, onClick: () -> Unit) = Button(this).apply {
         text = label
         setOnClickListener { onClick() }
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
     }
 
     private fun refresh() {
         zones = store.load()
-        adapter.clear()
-        adapter.addAll(zones.map { z ->
+        val labels = zones.map { z ->
             val both = when {
                 z.isArea -> ", village zone, ${z.cameras.size} cameras"
                 z.bidirectional -> ", both directions"
@@ -137,7 +140,15 @@ class MainActivity : Activity() {
             }
             val off = if (z.enabled) "" else "  (off)"
             "${z.name}: ${z.maxSpeedKmh.toInt()} km/h$both$off"
-        })
+        }
+        // refresh() also runs every 2 s for the status text: only touch the list when it changed,
+        // otherwise rebuilding it throws the user back to the top while scrolling.
+        if (labels != (0 until adapter.count).map { adapter.getItem(it) }) {
+            adapter.setNotifyOnChange(false)
+            adapter.clear()
+            adapter.addAll(labels)
+            adapter.notifyDataSetChanged()
+        }
         val osmand = OsmAndBridge(this, IconFactory(this)).osmandPackage
         status.text = when {
             osmand == null -> "OsmAnd is not installed. Install OsmAnd to see the widgets on its map."

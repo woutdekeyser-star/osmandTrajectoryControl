@@ -45,15 +45,20 @@ class ZoneStore(private val context: Context) {
     private fun mergeBuiltinIfNeeded() {
         @Suppress("DEPRECATION")
         val version = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
-        if (builtinPrefs.getLong("merged_for", -1L) == version) return
+        if (mergedFor == version) return
+        if (builtinPrefs.getLong("merged_for", -1L) == version) {
+            mergedFor = version
+            return
+        }
         val merged = BuiltinZones.merge(readFile(), shippedZones(), builtinState())
         builtinPrefs.edit().putLong("merged_for", version).apply()
+        mergedFor = version
         writeFile(merged)
     }
 
     /** Puts the zone list back to the shipped built-in zones the user deleted or edited. */
     fun restoreBuiltin() {
-        builtinPrefs.edit().remove("deleted").remove("customized").putLong("merged_for", -1L).apply()
+        builtinPrefs.edit().remove("deleted").remove("customized").apply()
         save(BuiltinZones.merge(readFile().filterNot { BuiltinZones.isBuiltin(it.id) }, shippedZones(), builtinState()))
     }
 
@@ -122,6 +127,9 @@ class ZoneStore(private val context: Context) {
 
     companion object {
         const val BUILTIN_ASSET = "builtin-zones.csv"
+
+        /** App version whose built-in list was merged in this process, to skip the prefs check. */
+        @Volatile private var mergedFor = -1L
 
         /** Called after every save, so a running tracker picks up edits. Main thread only. */
         val listeners = mutableListOf<() -> Unit>()
