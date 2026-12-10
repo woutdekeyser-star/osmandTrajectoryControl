@@ -1,60 +1,23 @@
 name: Temp fetch
-
-# Run by hand (Actions tab, "Rebuild built-in zones", Run workflow) to refresh
-# app/src/main/assets/builtin-zones.csv from the latest OpenStreetMap and AWV data.
-# The result is uploaded as an artifact; review it and commit it.
 permissions:
   contents: write
-
 on:
   push:
     branches: [claude/project-thread-9xozmv]
     paths: [.github/workflows/tmp-fetch.yml]
-  workflow_dispatch:
-
 jobs:
-  rebuild:
+  fetch:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-
-      - name: Fetch sources
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
-          mkdir -p data/raw
-          # OpenStreetMap extract for Belgium (ODbL).
-          curl -sfL -m 1200 https://download.geofabrik.de/europe/belgium-latest.osm.pbf -o /tmp/be.pbf
-          osmium tags-filter /tmp/be.pbf r/enforcement -o /tmp/enf.pbf
-          osmium cat /tmp/enf.pbf -o data/raw/osm-enforcement-be.osm
-          osmium tags-filter -R /tmp/be.pbf n/man_made=surveillance n/highway=speed_camera n/enforcement -o data/raw/osm-surveillance-be.osm
-          osmium tags-filter /tmp/be.pbf r/ISO3166-2=BE-VLG,BE-BRU,BE-WAL -o /tmp/regions.pbf
-          osmium export /tmp/regions.pbf -f geojson --geometry-types=polygon -o /tmp/regions-all.geojson
-          osmium tags-filter /tmp/be.pbf w/highway=motorway,trunk,primary,secondary,tertiary -o /tmp/roads.pbf
-          osmium export /tmp/roads.pbf -f geojsonseq -a id --geometry-types=linestring -o /tmp/roads.geojsonseq
-          python3 - <<'PY'
-          import gzip, json
-          d = json.load(open('/tmp/regions-all.geojson'))
-          keep = [f for f in d['features'] if f['properties'].get('ISO3166-2') in ('BE-VLG', 'BE-BRU', 'BE-WAL')]
-          json.dump({'type': 'FeatureCollection', 'features': keep}, open('data/raw/regions.geojson', 'w'))
-          with gzip.open('data/raw/roads-be.jsonl.gz', 'wt') as out:
-              for line in open('/tmp/roads.geojsonseq'):
-                  line = line.strip().lstrip('\x1e')
-                  if not line:
-                      continue
-                  f = json.loads(line); p = f['properties']
-                  out.write(json.dumps({'id': p.get('@id'), 'ref': p.get('ref'), 'hw': p.get('highway'), 'ms': p.get('maxspeed'),
-                                        'ow': p.get('oneway'), 'c': [[round(x, 6), round(y, 6)] for x, y in f['geometry']['coordinates']]}) + '\n')
-          PY
-          # AWV list of trajectcontroles: the Datawrapper map embedded on wegenenverkeer.be.
-          dw=$(curl -sfL https://wegenenverkeer.be/controles/snelheidscontroles/trajectcontroles | grep -o 'https://datawrapper.dwcdn.net/[A-Za-z0-9]*/[0-9]*/' | head -1)
-          echo "AWV map: $dw"
-          curl -sfL "${dw}dataset.csv" -o data/raw/awv-trajectcontroles.csv
-          curl -sfL "https://api.openstreetmap.org/api/0.6/map?bbox=4.400,51.160,4.430,51.200" -o data/raw/osm-api-kennedy.osm || echo api failed
-          ls -la data/raw /tmp/be.pbf
-
-      - name: Build zone list
-        run: |
-          python3 tools/zones/build_flanders_zones.py data/raw app/src/main/assets/builtin-zones.csv tools/zones/awv-missing-in-osm.csv | tee data/raw/report.txt
+      - run: |
+          mkdir -p data/live
+          Q='[out:xml][timeout:120];(relation["type"="enforcement"](51.10,4.30,51.30,4.50);node["highway"="speed_camera"](51.15,4.38,51.21,4.45);node["man_made"="surveillance"](51.15,4.38,51.21,4.45););(._;>;);out meta;'
+          for u in https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter https://maps.mail.ru/osm/tools/overpass/api/interpreter https://overpass-api.de/api/interpreter; do
+            if curl -sf -m 180 --data-urlencode "data=$Q" "$u" -o data/live/antwerp.osm && grep -q '<osm' data/live/antwerp.osm && ! grep -q 'remark' data/live/antwerp.osm; then echo "ok $u"; break; fi
+            echo "failed $u"; head -c 300 data/live/antwerp.osm || true
+          done
+          curl -s -m 120 -w '%{http_code}\n' "https://api.openstreetmap.org/api/0.6/map?bbox=4.408,51.165,4.420,51.190" -o data/live/api.osm
+          head -c 300 data/live/api.osm; ls -la data/live
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
-          git add data/raw; git commit -m "tmp raw data"; git push
-
+          git add data/live; git commit -m "tmp live data"; git push
