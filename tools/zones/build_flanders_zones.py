@@ -141,8 +141,6 @@ def relation_zone(rid, t, members, nodes, ways):
     speed = parse_speed(t.get("maxspeed")) or (speeds.most_common(1)[0][0] if speeds else None)
     if len(sites) < 2:
         return "fewer than 2 camera positions"
-    if not speed:
-        return "no speed limit"
     return {
         "rid": rid,
         "sites": sites,
@@ -171,6 +169,32 @@ def ordered_section(z):
     if tb and not ta:
         return a[0], b[0], False
     return a[0], b[0], True  # direction unknown or both ways in one relation
+
+
+def awv_coord(v, int_digits):
+    """AWV coordinates, also as the Datawrapper export mangles them: '51,121,954' for 51.121954."""
+    v = v.strip()
+    if re.fullmatch(r"-?\d+\.\d+", v):
+        return float(v)
+    digits = re.sub(r"\D", "", v)
+    return float(digits[:int_digits] + "." + digits[int_digits:])
+
+
+def load_awv(path):
+    rows = []
+    for r in csv.DictReader(open(path, encoding="utf-8-sig")):
+        r = {(k or "").strip(): (v or "").strip() for k, v in r.items()}
+        if not r.get("WegNr"):
+            continue
+        for k in list(r):
+            if k.lower().startswith("tc lengte"):
+                r["TC Lengte(km)"] = r[k]
+            if k.lower().startswith("status"):
+                r["Status"] = r[k]
+        r["Lat"] = str(awv_coord(r["Lat"], 2))
+        r["Lon"] = str(awv_coord(r["Lon"], 1))
+        rows.append(r)
+    return rows
 
 
 def zone_id(z):
@@ -233,7 +257,7 @@ def main():
         merged.append(a)
 
     # Match AWV markers.
-    awv = [r for r in csv.DictReader(open(f"{RAW}/awv-trajectcontroles.csv", encoding="utf-8")) if r.get("WegNr")]
+    awv = load_awv(f"{RAW}/awv-trajectcontroles.csv")
     awv_hit = [False] * len(awv)
     for z in merged:
         best = None
@@ -262,6 +286,13 @@ def main():
     sys.path.insert(0, __file__.rsplit("/", 1)[0])
     import awv_fill
     roads = awv_fill.Roads(f"{RAW}/roads-be.jsonl.gz")
+    # Relations without a limit: take the one OSM has on the road between the cameras.
+    for z in list(merged):
+        if not z["speed"]:
+            z["speed"] = awv_fill.speed_between(roads, z["cams"][0], z["cams"][1])
+            if not z["speed"]:
+                skipped["no speed limit"] += 1
+                merged.remove(z)
     cameras = awv_fill.load_cameras(f"{RAW}/osm-surveillance-be.osm")
     existing = [c for z in merged for c in z["cams"]]
     filled, fill_reasons = awv_fill.fill(missing_groups, roads, cameras, existing)

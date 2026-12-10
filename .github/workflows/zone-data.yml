@@ -36,7 +36,7 @@ jobs:
                   if not line:
                       continue
                   f = json.loads(line); p = f['properties']
-                  out.write(json.dumps({'id': p.get('@id'), 'ref': p.get('ref'), 'hw': p.get('highway'), 'ms': p.get('maxspeed'),
+                  out.write(json.dumps({'id': p.get('@id'), 'ref': p.get('ref'), 'hw': p.get('highway'), 'ms': p.get('maxspeed'), 'name': p.get('name'),
                                         'ow': p.get('oneway'), 'c': [[round(x, 6), round(y, 6)] for x, y in f['geometry']['coordinates']]}) + '\n')
           PY
           # AWV list of trajectcontroles: the Datawrapper map embedded on wegenenverkeer.be.

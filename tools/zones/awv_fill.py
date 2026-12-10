@@ -147,14 +147,47 @@ def oneway_sign(roads, way_ids, at, toward):
     return 1 if dot > 0 else -1
 
 
+def speed_between(roads, a, b):
+    """Limit OSM has on the road from a to b, length-weighted, or None. For zones whose relation lacks one."""
+    best = None
+    for i, w in enumerate(roads.ways):
+        c = w["c"]
+        if not w.get("ref") or abs(c[0][0] - a[0]) > 0.05 or abs(c[0][1] - a[1]) > 0.08:
+            continue
+        d = min((dist(a, p) for p in c), default=1e9)
+        if d < 300 and (best is None or d < best[0]):
+            best = (d, w["ref"])
+    if not best:
+        return None
+    ids = sorted({i for t in ref_tokens(best[1]) for i in roads.by_ref.get(t, [])})
+    straight = dist(a, b)
+    found = None
+    for f in (1.0, 1.05, 1.1, 1.2, 1.35, 1.5):
+        res = walk(roads, ids, a, straight * f)
+        if not res:
+            return None
+        for p, speeds in res[1]:
+            d = dist(p, b)
+            if d < 150 and speeds and (found is None or d < found[0]):
+                found = (d, max(speeds.items(), key=lambda kv: kv[1])[0])
+    return found[1] if found else None
+
+
 def load_cameras(path):
     """Speed cameras and number-plate (ALPR/ANPR) cameras, which is what trajectcontroles use."""
+    root = ET.parse(path).getroot()
+    nodes = {n.get("id"): (float(n.get("lat")), float(n.get("lon"))) for n in root.findall("node")}
+    is_cam = lambda t: t.get("highway") == "speed_camera" or "ALPR" in (t.get("surveillance:type") or "") \
+        or t.get("enforcement") in ("average_speed", "maxspeed")
     out = []
-    for n in ET.parse(path).getroot().findall("node"):
-        t = {x.get("k"): x.get("v") for x in n.findall("tag")}
-        if t.get("highway") == "speed_camera" or "ALPR" in (t.get("surveillance:type") or "") \
-                or t.get("enforcement") in ("average_speed", "maxspeed"):
-            out.append((float(n.get("lat")), float(n.get("lon"))))
+    for n in root.findall("node"):
+        if is_cam({x.get("k"): x.get("v") for x in n.findall("tag")}):
+            out.append(nodes[n.get("id")])
+    for w in root.findall("way"):  # cameras on a gantry mapped as a line across the road
+        if is_cam({x.get("k"): x.get("v") for x in w.findall("tag")}):
+            ps = [nodes[nd.get("ref")] for nd in w.findall("nd") if nd.get("ref") in nodes]
+            if ps:
+                out.append((sum(p[0] for p in ps) / len(ps), sum(p[1] for p in ps) / len(ps)))
     return out
 
 
