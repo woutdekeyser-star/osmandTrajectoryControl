@@ -3,13 +3,14 @@
 An Android companion app for [OsmAnd](https://osmand.net) that helps you keep your average speed legal in
 average-speed zones (trajectcontroles / section control).
 
-While OsmAnd keeps navigating as usual, the app shows in OsmAnd's own map screen:
+While OsmAnd keeps navigating as usual, the app shows one arrow in OsmAnd, on the phone and on
+Android Auto, comparing your average speed since the start camera with the zone's limit:
 
-- the speed limit of the zone you are in
-- your current speed
-- your average speed since the start camera
-- an arrow telling you whether you can speed up or should slow down
-- how far your average is above or below the limit
+- **red, pointing down**: your average is above the limit, by the number of km/h written inside
+- **green, pointing up**: your average is at or below the limit, by the number of km/h written inside
+
+Below 1 km/h the number has one decimal (for example `0,9`). Colour and direction always come from
+the same comparison, so they change together.
 
 Zones are a user-editable list of start point, end point and maximum speed.
 
@@ -76,21 +77,24 @@ if the key is lost, installed copies can't be updated any more, only uninstalled
 3. Tap **Start monitoring** and allow location access.
 4. In OsmAnd, open **Menu, Plugins** and switch on **Trajectcontrole**. OsmAnd lists every app that
    uses its API there, switched off until you allow it, and ignores the app's widgets until then.
-5. In OsmAnd, open **Menu, Configure screen**, pick a panel (for example **Right panel**), tap **Add widget** and add the five *Trajectcontrole* widgets:
-   zone limit, current speed, zone average, speed advice and deviation. The zone cameras appear on
-   the map as S and E points.
-   If you'd rather give up less screen space, add only *Zone summary (all in one)*: average / limit,
-   with the advice arrow, the speed to hold and the deviation in its small line.
-6. Navigate in OsmAnd as usual. The widgets appear only inside a zone and hide outside it. The
-   app's notification shows the same numbers and has a Stop button.
+5. In OsmAnd, open **Menu, Configure screen, Left panel**, tap **Add widget** and add
+   *Trajectcontrole, Zone arrow*: the arrow as its icon, the deviation as its number and
+   "km/h over" or "km/h under" below it. The zone cameras appear on the map as S and E points.
+   (Older versions had six widgets; they are removed automatically.)
+6. Navigate in OsmAnd as usual. The arrow appears only inside a zone and hides outside it. The
+   app's notification shows the same and has a Stop button.
 
-### Arrow pop-up
+### Android Auto
 
-While you are inside a zone, a large arrow floats over OsmAnd: red and pointing up when your zone
-average is above the limit, green and pointing down when it is below, with the difference in km/h
-inside (one decimal below 2 km/h). Drag it where you want it. It needs Android's *Display over other
-apps* permission: tap **Allow the arrow pop-up over OsmAnd** in the app. The OsmAnd widgets remain
-available but are optional.
+OsmAnd's Android Auto screen shows no panel widgets from any plugin, only its own speedometer
+and alerts. It does draw map layers, so inside a zone the app also puts the arrow on the map at
+your position, as a marker. That marker shows on the phone and on the car screen.
+
+### Arrow pop-up (phone only)
+
+Optionally, a large arrow can float over OsmAnd on the phone, with the same colour, direction and
+number. Drag it where you want it. It needs Android's *Display over other apps* permission: tap
+**Allow the arrow pop-up over OsmAnd** in the app.
 
 ### Village zones (three or more cameras)
 
@@ -126,10 +130,10 @@ Check a zone before relying on it: limits change, and new zones open every year.
 
 Long-press a zone in the app's list and pick **Start to end** (or **End to start** for a
 bidirectional zone, or an entry and exit camera for a village zone). The app then replays a made-up drive along the straight line through that
-zone: 15% over the limit for the first part, 15% under after that, so the widgets show every advice
-state. Real GPS is ignored meanwhile. For OsmAnd's map to follow the simulated drive, give
+zone: 15% over the limit for the first part, 15% under after that, so the arrow turns from
+red and down to green and up. Real GPS is ignored meanwhile. For OsmAnd's map to follow the simulated drive, give
 Trajectcontrole the **System** permission in OsmAnd's **Menu, Plugins** screen; without it only the
-widgets change.
+arrow changes.
 
 ### CSV format
 

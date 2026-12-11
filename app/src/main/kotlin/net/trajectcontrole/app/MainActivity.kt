@@ -157,13 +157,13 @@ class MainActivity : Activity() {
         }
         val osmand = OsmAndBridge(this, IconFactory(this)).osmandPackage
         status.text = when {
-            osmand == null -> "OsmAnd is not installed. Install OsmAnd to see the widgets on its map."
+            osmand == null -> "OsmAnd is not installed. Install OsmAnd to see the arrow on its map."
             TrackingService.isRunning && OsmAndBridge.refusedByOsmAnd ->
                 "OsmAnd is blocking this app. In OsmAnd, open Menu, Plugins, and switch on Trajectcontrole. " +
-                    "The widgets then appear under Menu, Configure screen."
+                    "The arrow widget then appears under Menu, Configure screen."
             TrackingService.isRunning ->
-                "Monitoring. In OsmAnd, open Menu, Configure screen, pick a panel (for example Right panel), " +
-                    "tap Add widget and choose the Trajectcontrole widgets."
+                "Monitoring. In OsmAnd, open Menu, Configure screen, Left panel, tap Add widget and " +
+                    "choose Trajectcontrole, Zone arrow. On Android Auto the arrow shows on the map at your position."
             else -> "Not monitoring."
         }
         if (TrackingService.isRunning) {
