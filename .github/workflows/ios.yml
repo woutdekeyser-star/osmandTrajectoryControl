@@ -1,0 +1,66 @@
+name: iOS
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["ios/**", "app/src/main/assets/builtin-zones.csv", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["ios/**", "app/src/main/assets/builtin-zones.csv", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+jobs:
+  engine:
+    name: Zone engine tests (Swift)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Swift version
+        run: swift --version
+      - name: Test the zone engine
+        working-directory: ios/ZoneEngine
+        run: swift test
+
+  app:
+    name: iPhone app (unsigned .ipa)
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v5
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      # Unsigned on purpose: you sign it with your own Apple ID when you install it (Sideloadly),
+      # see ios/README.md. Every run gets a higher build number.
+      - name: Build
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project Trajectcontrole.xcodeproj -scheme Trajectcontrole -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -archivePath build/Trajectcontrole.xcarchive \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=0.4.${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            archive | tee build.log | grep -E "error:|warning: .*(deprecated|Swift)|\*\* ARCHIVE" || true
+          test -d build/Trajectcontrole.xcarchive/Products/Applications/Trajectcontrole.app
+      - name: Show errors
+        if: failure()
+        working-directory: ios
+        run: grep -E "error" -A3 build.log | head -150 || true
+      - name: Package .ipa
+        working-directory: ios
+        run: |
+          mkdir -p build/Payload
+          cp -R build/Trajectcontrole.xcarchive/Products/Applications/Trajectcontrole.app build/Payload/
+          # The Live Activity widget and the built-in zone list must be inside.
+          ls build/Payload/Trajectcontrole.app/PlugIns/TrajectcontroleWidget.appex
+          ls -l build/Payload/Trajectcontrole.app/builtin-zones.csv
+          du -sh build/Payload/Trajectcontrole.app
+          cd build && zip -qry Trajectcontrole-unsigned.ipa Payload && ls -l Trajectcontrole-unsigned.ipa
+      - name: Upload .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: trajectcontrole-ios-unsigned-ipa
+          path: ios/build/Trajectcontrole-unsigned.ipa
+          if-no-files-found: error
